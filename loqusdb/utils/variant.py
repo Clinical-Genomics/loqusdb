@@ -4,6 +4,20 @@ import re
 LOG = logging.getLogger(__name__)
 
 
+def get_mei_element(mei_type):
+    """Return the element of a MEI cluster type, e.g. ALU for INS:ME:ALU, or None if unknown"""
+    parts = mei_type.split(":", 2)
+    return parts[2] if len(parts) == 3 else None
+
+
+def normalize_mei_type(mei_type):
+    """Return a MEI cluster type from an element or type, e.g. Alu -> INS:ME:ALU"""
+    mei_type = mei_type.upper()
+    if mei_type.startswith("INS:ME"):
+        return mei_type
+    return f"INS:ME:{mei_type}"
+
+
 def format_case_ids(case_ids):
     """Make case ids safe to use as a VCF INFO value
 
@@ -26,7 +40,7 @@ def format_info(variant, variant_type="snv", nr_cases=None, add_freq=False, case
 
     Args:
         variant(dict)
-        variant_type(str): snv or sv
+        variant_type(str): snv, sv or mei
         nr_cases(int)
         add_freq(bool)
         case_ids(list(str)): Cases the variant was observed in, added as Cases if given
@@ -52,6 +66,14 @@ def format_info(variant, variant_type="snv", nr_cases=None, add_freq=False, case
 
     if case_ids:
         vcf_info += f";Cases={format_case_ids(case_ids)}"
+
+    if variant_type == "mei":
+        vcf_info += ";SVTYPE=INS"
+        # The cluster type is e.g. INS:ME:ALU. The element goes in MEINFO, whose start, end and
+        # polarity refer to the element sequence and are unknown to loqusdb
+        element = get_mei_element(variant["sv_type"])
+        if element:
+            vcf_info += f";MEINFO={element},.,.,."
 
     # This is SV specific
     if variant_type == "sv":
@@ -96,6 +118,12 @@ def format_variant(
             alt = f"<{variant['sv_type']}>"
         else:
             alt = f"N]{variant['end_chrom']}:{end}]"
+
+    if variant_type == "mei":
+        pos = int((variant["pos_left"] + variant["pos_right"]) / 2)
+        ref = "N"
+        # Generic ALT, as in the per element MEI frequency databases used with svdb --query
+        alt = "<INS:ME>"
 
     info = None
 
