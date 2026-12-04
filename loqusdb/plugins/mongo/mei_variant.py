@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from pymongo import ASCENDING
 
@@ -47,7 +48,14 @@ class MEIMixin(SVMixin):
         """Return the distinct MEI cluster types in the database, e.g. INS:ME:ALU"""
         return self.db[MEI_COLLECTION].distinct("sv_type")
 
-    def get_mei_variants(self, chromosome=None, sv_type=None, pos=None, end=None):
+    def get_mei_variants(
+        self,
+        chromosome=None,
+        sv_type=None,
+        pos=None,
+        end=None,
+        max_observations: Optional[int] = None,
+    ):
         """Return mobile element insertion clusters, optionally within a region
 
         Args:
@@ -55,6 +63,8 @@ class MEIMixin(SVMixin):
             sv_type (str): e.g. INS:ME:ALU
             pos (int): Start of region
             end (int): End of region, defaults to pos
+            max_observations (int): Only return clusters observed in at most
+                this number of individuals
 
         Returns:
             variants (Iterable(dict)): clusters whose window overlaps the region
@@ -64,6 +74,8 @@ class MEIMixin(SVMixin):
             query["chrom"] = chromosome
         if sv_type:
             query["sv_type"] = sv_type
+        if max_observations is not None:
+            query["observations"] = {"$lte": max_observations}
         if pos:
             query["pos_right"] = {"$gte": pos}
             query["pos_left"] = {"$lte": end or pos}

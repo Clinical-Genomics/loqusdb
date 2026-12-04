@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from pymongo import ASCENDING
 
@@ -319,6 +320,7 @@ class SVMixin:
         pos=None,
         end=None,
         collection=SV_COLLECTION,
+        max_observations: Optional[int] = None,
     ):
         """Return all structural variants in the database
 
@@ -329,6 +331,8 @@ class SVMixin:
             pos (int): Left position of SV
             end (int): Right position of SV
             collection(str): Collection to search, structural_variant or mei_variant
+            max_observations (int): Only return variants observed in at most
+                this number of individuals
 
         Returns:
             variants (Iterable(Variant))
@@ -341,6 +345,8 @@ class SVMixin:
             query["end_chrom"] = end_chromosome
         if sv_type:
             query["sv_type"] = sv_type
+        if max_observations is not None:
+            query["observations"] = {"$lte": max_observations}
         if pos:
             if "$and" not in query:
                 query["$and"] = []

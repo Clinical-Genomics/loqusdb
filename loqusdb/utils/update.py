@@ -11,6 +11,7 @@ import logging
 from copy import deepcopy
 
 
+from loqusdb.constants import GRCH38
 from loqusdb.exceptions import CaseError
 
 from loqusdb.utils.case import get_case
@@ -36,7 +37,7 @@ def update_database(
     mei_file=None,
     mei_window=MEI_WINDOW,
     keep_chr_prefix=False,
-    genome_build=None,
+    genome_build=GRCH38,
 ):
     """Update a case in the database
 
@@ -53,7 +54,7 @@ def update_database(
           mei_file(str): Path to mobile element insertion variant file
           mei_window(int): Distance from cluster mean within which MEIs are merged
           keep_chr_prefix(bool): Retain chr/CHR/Chr prefix when present
-          genome_build(str): Genome build. Ex. GRCh37 or GRCh38
+          genome_build(str): Genome build of the variants. Ex. GRCH38
 
     Returns:
           nr_inserted(int)
@@ -72,7 +73,7 @@ def update_database(
     nr_sv_variants = None
     sv_individuals = None
     if sv_file:
-        vcf_info = check_vcf(sv_file, keep_chr_prefix, "sv")
+        vcf_info = check_vcf(sv_file, keep_chr_prefix, expected_type="sv")
         nr_sv_variants = vcf_info["nr_variants"]
         vcf_files.append(sv_file)
         sv_individuals = vcf_info["individuals"]
@@ -80,7 +81,7 @@ def update_database(
     nr_mei_variants = None
     mei_individuals = None
     if mei_file:
-        vcf_info = check_vcf(mei_file, keep_chr_prefix, "sv")
+        vcf_info = check_vcf(mei_file, keep_chr_prefix, expected_type="sv")
         nr_mei_variants = vcf_info["nr_variants"]
         vcf_files.append(mei_file)
         mei_individuals = vcf_info["individuals"]
@@ -135,7 +136,8 @@ def update_database(
     nr_inserted = 0
     # If case was succesfully added we can store the variants
     for file_type, variant_type in VARIANT_FILE_TYPES:
-        # Only load the variant files that are new to the case
+        # Only load the variant files given in this update. A file type that is already in the
+        # case can not be replaced (load_case raises), so files already in the case are kept
         if case_obj.get(file_type) is None or existing_case.get(file_type):
             continue
 

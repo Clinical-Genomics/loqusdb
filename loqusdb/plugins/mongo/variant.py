@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from loqusdb.constants import MEI_COLLECTION, SV_COLLECTION
 from loqusdb.plugins.mongo.structural_variant import SVMixin
@@ -135,7 +136,13 @@ class VariantMixin(SVMixin):
 
         return self.db.variant.find(query)
 
-    def get_variants(self, chromosome=None, start=None, end=None):
+    def get_variants(
+        self,
+        chromosome: Optional[str] = None,
+        start: Optional[int] = None,
+        end: Optional[int] = None,
+        max_observations: Optional[int] = None,
+    ):
         """Return all variants in the database
         If no region is specified all variants will be returned.
 
@@ -143,6 +150,8 @@ class VariantMixin(SVMixin):
             chromosome(str)
             start(int)
             end(int)
+            max_observations(int): Only return variants observed in at most
+                this number of individuals
 
 
         Returns:
@@ -154,6 +163,8 @@ class VariantMixin(SVMixin):
         if start:
             query["start"] = {"$lte": end}
             query["end"] = {"$gte": start}
+        if max_observations is not None:
+            query["observations"] = {"$lte": max_observations}
         LOG.info("Find all variants {}".format(query))
         return self.db.variant.find(query).sort([("start", ASCENDING)])
 
